@@ -1,0 +1,57 @@
+// datasource (connection URL is configured in prisma.config.ts)
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// generator
+generator client {
+  provider = "prisma-client-js"
+}
+
+// models
+model Student {
+  id         String   @id @default(cuid())
+  studentId  String   @unique
+  name       String
+  email      String   @unique
+  credits    Int      @default(1000)
+  orders     Order[]
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model Order {
+  id          String   @id @default(cuid())
+  orderId     String   @unique
+  student     Student  @relation(fields: [studentId], references: [id])
+  studentId   String
+  studentName String
+  total       Int
+  status      OrderStatus @default(PREPARING)
+  items       Json
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+enum OrderStatus {
+  PENDING
+  PREPARING
+  COMPLETED
+}
+
+model MenuItem {
+  id        String   @id @default(cuid())
+  name      String
+  credits   Int
+  category  String
+  isNew     Boolean  @default(false)
+  isDaily   Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Counter {
+  key   String @id
+  value Int
+}
