@@ -1,7 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import {
-  Animated,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -17,106 +16,45 @@ import { useApp } from '../context/appContext';
 import type { UserRole } from '../types/app';
 
 export default function LoginScreen() {
-  const { requestOtp, verifyOtp } = useApp();
+  const { login } = useApp();
 
   const [role, setRole] = useState<UserRole>('student');
   const [email, setEmail] = useState('');
-  const [otpCode, setOtpCode] = useState('');
-  const [step, setStep] = useState(1); // 1 = enter email, 2 = enter OTP
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [otpHint, setOtpHint] = useState('');
-
-  const otpOpacity = useRef(new Animated.Value(0)).current;
-  const otpTranslate = useRef(new Animated.Value(16)).current;
-  const linkInputRef = useRef<TextInput | null>(null);
-
-  // Role toggle
 
   function selectRole(r: UserRole) {
-    if (step === 2) return; // lock role once OTP sent
     setRole(r);
     setError('');
   }
 
-  // Step 1: send OTP
+  async function handleLogin() {
+    const normalizedEmail = email.trim().toLowerCase();
 
-  async function handleSendOtp() {
-    if (!email.trim()) {
+    if (!normalizedEmail) {
       setError('Please enter your email address.');
       return;
     }
-    if (!email.includes('@')) {
+    if (!normalizedEmail.includes('@')) {
       setError('Please enter a valid email address.');
       return;
     }
-    setError('');
-    setLoading(true);
-
-    try {
-      const result = await requestOtp(email.trim(), role);
-      setLoading(false);
-      setOtpCode(result.devOtp ?? '');
-      setOtpHint(result.message ?? `OTP sent to ${email.trim()}`);
-      setStep(2);
-      Animated.parallel([
-        Animated.timing(otpOpacity, {
-          toValue: 1,
-          duration: 350,
-          useNativeDriver: true
-        }),
-        Animated.timing(otpTranslate, {
-          toValue: 0,
-          duration: 350,
-          useNativeDriver: true
-        })
-      ]).start(() => linkInputRef.current?.focus());
-    } catch (error) {
-      setLoading(false);
-      setError(error instanceof Error ? error.message : 'Failed to send OTP.');
-    }
-  }
-
-  // Step 2: verify OTP & login
-
-  async function handleVerify() {
-    if (!otpCode.trim()) {
-      setError('Enter the 4-digit OTP.');
+    if (role === 'student' && !normalizedEmail.endsWith('@vitstudent.ac.in')) {
+      setError('Only @vitstudent.ac.in emails can login as student.');
       return;
     }
+
     setError('');
     setLoading(true);
 
     try {
-      await verifyOtp(email.trim(), role, otpCode.trim());
+      await login(normalizedEmail, role);
       setLoading(false);
     } catch (error) {
       setLoading(false);
-      setError(
-        error instanceof Error ? error.message : 'OTP verification failed.'
-      );
+      setError(error instanceof Error ? error.message : 'Login failed.');
     }
   }
-
-  async function handleResendOtp() {
-    setError('');
-    setLoading(true);
-
-    try {
-      const result = await requestOtp(email.trim(), role);
-      setLoading(false);
-      setOtpCode(result.devOtp ?? '');
-      setOtpHint(result.message ?? `OTP resent to ${email.trim()}`);
-      linkInputRef.current?.focus();
-    } catch (error) {
-      setLoading(false);
-      setError(
-        error instanceof Error ? error.message : 'Failed to resend OTP.'
-      );
-    }
-  }
-
-  // Render
 
   return (
     <SafeAreaView style={s.safe}>
@@ -157,7 +95,7 @@ export default function LoginScreen() {
           {/* Email */}
           <View style={s.fieldGroup}>
             <Text style={s.label}>Email Address</Text>
-            <View style={[s.inputWrap, step === 2 && s.inputDisabled]}>
+            <View style={s.inputWrap}>
               <Ionicons
                 name="mail-outline"
                 size={18}
@@ -168,7 +106,7 @@ export default function LoginScreen() {
                 style={s.input}
                 placeholder={
                   role === 'student'
-                    ? 'student@university.edu'
+                    ? 'student@vitstudent.ac.in'
                     : 'admin@mess.edu'
                 }
                 placeholderTextColor={C.primary40}
@@ -179,46 +117,14 @@ export default function LoginScreen() {
                 }}
                 keyboardType="email-address"
                 autoCapitalize="none"
-                editable={step === 1}
+                autoCorrect={false}
               />
-              {step === 2 && (
-                <Ionicons name="checkmark-circle" size={18} color={C.accent} />
-              )}
             </View>
           </View>
 
-          {/* OTP boxes (animated) */}
-          <Animated.View
-            style={[
-              s.otpSection,
-              {
-                opacity: otpOpacity,
-                transform: [{ translateY: otpTranslate }]
-              },
-              step === 1 && { display: 'none' }
-            ]}
-          >
-            <View style={s.otpHeader}>
-              <Text style={s.label}>Enter OTP</Text>
-              <Text style={s.otpHint}>
-                {otpHint || 'Check your inbox'}
-              </Text>
-            </View>
-            <TextInput
-              ref={linkInputRef}
-              style={s.linkInput}
-              value={otpCode}
-              onChangeText={(value) => {
-                setOtpCode(value);
-                setError('');
-              }}
-              placeholder="4-digit code"
-              placeholderTextColor={C.primary40}
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="number-pad"
-            />
-          </Animated.View>
+          <Text style={s.helperText}>
+            OTP is disabled. Login now works directly with your email.
+          </Text>
 
           {/* Error */}
           {error ? (
@@ -235,56 +141,17 @@ export default function LoginScreen() {
           {/* Primary CTA */}
           <TouchableOpacity
             style={[s.cta, loading && s.ctaLoading]}
-            onPress={step === 1 ? handleSendOtp : handleVerify}
+            onPress={handleLogin}
             activeOpacity={0.85}
             disabled={loading}
           >
             <Text style={s.ctaText}>
-              {loading
-                ? 'Please wait...'
-                : step === 1
-                  ? 'Send OTP'
-                  : 'Verify & Login'}
+              {loading ? 'Please wait...' : 'Login'}
             </Text>
             {!loading && (
-              <Ionicons
-                name={step === 1 ? 'arrow-forward' : 'checkmark'}
-                size={18}
-                color={C.white}
-              />
+              <Ionicons name="arrow-forward" size={18} color={C.white} />
             )}
           </TouchableOpacity>
-
-          {/* OTP actions */}
-          {step === 2 && (
-            <View style={s.otpActionsRow}>
-              <TouchableOpacity onPress={handleResendOtp} style={s.resendBtn}>
-                <Text style={s.resendText}>Resend OTP</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => {
-                  setStep(1);
-                  setOtpCode('');
-                  setOtpHint('');
-                  Animated.parallel([
-                    Animated.timing(otpOpacity, {
-                      toValue: 0,
-                      duration: 200,
-                      useNativeDriver: true
-                    }),
-                    Animated.timing(otpTranslate, {
-                      toValue: 16,
-                      duration: 200,
-                      useNativeDriver: true
-                    })
-                  ]).start();
-                }}
-                style={s.resendBtn}
-              >
-                <Text style={s.resendText}>Change email</Text>
-              </TouchableOpacity>
-            </View>
-          )}
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -393,34 +260,10 @@ const s = StyleSheet.create({
     fontSize: 15,
     color: C.primary
   },
-
-  otpSection: { gap: 10 },
-  otpHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center'
-  },
-  otpHint: {
-    fontSize: 12,
-    color: C.primary40,
-    fontStyle: 'italic'
-  },
-  otpRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: 10
-  },
-  linkInput: {
-    minHeight: 86,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: C.primary20,
-    backgroundColor: C.white,
-    color: C.primary,
+  helperText: {
     fontSize: 13,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    textAlignVertical: 'top'
+    color: C.primary60,
+    textAlign: 'center'
   },
 
   errorBox: {
@@ -457,19 +300,5 @@ const s = StyleSheet.create({
     color: C.white,
     fontSize: 16,
     fontWeight: '600'
-  },
-
-  resendBtn: {
-    alignItems: 'center',
-    paddingVertical: 6
-  },
-  otpActionsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center'
-  },
-  resendText: {
-    fontSize: 13,
-    color: C.primary60
   }
 });

@@ -9,7 +9,10 @@ import {
   signOut,
   type Auth
 } from 'firebase/auth';
-import type { OtpRequestResult } from '../backend/types';
+
+interface AuthLinkRequestResult {
+  message: string;
+}
 
 interface FirebaseSignInResult {
   token: string;
@@ -70,7 +73,7 @@ function getActionUrl(): string {
 
 export async function requestFirebaseOtp(
   email: string
-): Promise<OtpRequestResult> {
+): Promise<AuthLinkRequestResult> {
   const normalizedEmail = normalizeEmail(email);
 
   if (!isVitEmail(normalizedEmail)) {

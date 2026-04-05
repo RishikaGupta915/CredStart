@@ -2,11 +2,12 @@
   "name": "credstart-backend",
   "version": "0.1.0",
   "type": "commonjs",
-  "main": "dist/server.js",
+  "main": "dist/src/server.js",
   "scripts": {
-    "dev": "ts-node-dev --respawn -T -- src/server.ts",
+    "dev": "kill-port 4000 && ts-node-dev --respawn -T -- src/server.ts",
+    "dev:raw": "ts-node-dev --respawn -T -- src/server.ts",
     "build": "tsc -p .",
-    "start": "node dist/server.js",
+    "start": "node dist/src/server.js",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:seed": "ts-node prisma/seed.ts"
@@ -26,6 +27,7 @@
     "@types/express": "^4.17.21",
     "@types/jsonwebtoken": "^9.0.6",
     "@types/node": "^22.7.4",
+    "kill-port": "^2.0.1",
     "prisma": "^5.11.0",
     "ts-node": "^10.9.2",
     "ts-node-dev": "^2.0.0",

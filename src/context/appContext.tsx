@@ -1,10 +1,7 @@
 import type { ReactNode } from 'react';
 import React, { createContext, useContext, useEffect, useReducer } from 'react';
 import { backend } from '../services/backend';
-import type {
-  BackendSnapshot,
-  OtpRequestResult
-} from '../services/backend/types';
+import type { BackendSnapshot } from '../services/backend/types';
 import type {
   AppUser,
   CartItem,
@@ -218,8 +215,6 @@ function reducer(state: AppState, action: AppAction): AppState {
 }
 
 interface AppContextValue extends AppState {
-  requestOtp: (email: string, role: UserRole) => Promise<OtpRequestResult>;
-  verifyOtp: (email: string, role: UserRole, otp: string) => Promise<void>;
   login: (email: string, role: UserRole) => Promise<void>;
   logout: () => Promise<void>;
   refreshData: () => Promise<void>;
@@ -273,23 +268,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     void bootstrap();
   }, []);
 
-  const requestOtp = async (email: string, role: UserRole) => {
+  const login = async (email: string, role: UserRole) => {
     try {
-      const result = await backend.requestOtp(email, role);
-      dispatch({ type: A.CLEAR_ERROR });
-      return result;
-    } catch (error) {
-      dispatch({
-        type: A.SET_ERROR,
-        payload: error instanceof Error ? error.message : 'Failed to send OTP.'
-      });
-      throw error;
-    }
-  };
-
-  const verifyOtp = async (email: string, role: UserRole, otp: string) => {
-    try {
-      const session = await backend.verifyOtp(email, role, otp);
+      const session = await backend.login(email, role);
       dispatch({
         type: A.SET_AUTH,
         payload: { user: session.user, role: session.role }
@@ -301,16 +282,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       dispatch({
         type: A.SET_ERROR,
-        payload:
-          error instanceof Error ? error.message : 'OTP verification failed.'
+        payload: error instanceof Error ? error.message : 'Login failed.'
       });
       throw error;
     }
-  };
-
-  // Compatibility helper for existing callers that do not pass OTP yet.
-  const login = async (email: string, role: UserRole) => {
-    await verifyOtp(email, role, '');
   };
 
   const logout = async () => {
@@ -437,8 +412,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     <AppContext.Provider
       value={{
         ...state,
-        requestOtp,
-        verifyOtp,
         login,
         logout,
         refreshData,

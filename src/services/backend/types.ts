@@ -13,11 +13,6 @@ export interface AuthSession {
   user: Exclude<AppUser, null>;
 }
 
-export interface OtpRequestResult {
-  message?: string;
-  devOtp?: string;
-}
-
 export interface BackendSnapshot {
   dailyMenu: MenuItem[];
   orders: Order[];
@@ -32,12 +27,7 @@ export interface PlaceOrderResult {
 }
 
 export interface BackendAdapter {
-  requestOtp: (email: string, role: UserRole) => Promise<OtpRequestResult>;
-  verifyOtp: (
-    email: string,
-    role: UserRole,
-    otp: string
-  ) => Promise<AuthSession>;
+  login: (email: string, role: UserRole) => Promise<AuthSession>;
   hydrateSession: (
     token: string
   ) => Promise<{ user: Exclude<AppUser, null>; role: UserRole } | null>;

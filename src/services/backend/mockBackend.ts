@@ -9,11 +9,8 @@ import type {
   AuthSession,
   BackendAdapter,
   BackendSnapshot,
-  OtpRequestResult,
   PlaceOrderResult
 } from './types';
-
-const OTP_CODE = '1234';
 
 let students: Student[] = [
   {
@@ -94,8 +91,6 @@ let dailyMenu: MenuItem[] = [
 
 let nextOrderNum = 992;
 
-const otpRequests = new Map<string, string>();
-
 function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
 }
@@ -104,8 +99,12 @@ function delay(ms = 180): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function otpKey(email: string, role: UserRole): string {
-  return `${role}:${email.toLowerCase()}`;
+function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+function isVitStudentEmail(email: string): boolean {
+  return normalizeEmail(email).endsWith('@vitstudent.ac.in');
 }
 
 function buildSession(
@@ -149,54 +148,36 @@ function createStudentFromEmail(email: string): Student {
 
 export function createMockBackend(): BackendAdapter {
   return {
-    async requestOtp(email, role) {
+    async login(email, role) {
       await delay();
-      otpRequests.set(otpKey(email, role), OTP_CODE);
-      const result: OtpRequestResult = {
-        message: 'OTP sent successfully.',
-        devOtp: OTP_CODE
-      };
-      return result;
-    },
-
-    async verifyOtp(email, role, otp) {
-      await delay();
-
-      const requestedOtp = otpRequests.get(otpKey(email, role));
-      if (!requestedOtp) {
-        throw new Error('OTP not requested for this account.');
-      }
-
-      if (otp.length !== 4) {
-        throw new Error('OTP must be 4 digits.');
-      }
-
-      if (otp !== requestedOtp) {
-        throw new Error('Invalid OTP. Please try again.');
-      }
+      const normalizedEmail = normalizeEmail(email);
 
       let user: Exclude<AppUser, null>;
       if (role === 'student') {
+        if (!isVitStudentEmail(normalizedEmail)) {
+          throw new Error('Only @vitstudent.ac.in emails can login as student');
+        }
+
         const existingStudent = students.find(
-          (student) => student.email.toLowerCase() === email.toLowerCase()
+          (student) => student.email.toLowerCase() === normalizedEmail
         );
 
         if (existingStudent) {
           user = existingStudent;
         } else {
-          const createdStudent = createStudentFromEmail(email);
+          const createdStudent = createStudentFromEmail(normalizedEmail);
           students = [createdStudent, ...students];
           user = createdStudent;
         }
       } else {
         user = {
           name: 'Admin User',
-          email,
+          email: normalizedEmail,
           role: 'admin'
         };
       }
 
-      return buildSession(clone(user), role, email);
+      return buildSession(clone(user), role, normalizedEmail);
     },
 
     async hydrateSession(token) {

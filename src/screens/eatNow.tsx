@@ -143,34 +143,36 @@ export default function EatNowScreen() {
       </View>
 
       {/* Category tabs */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={s.catScroll}
-        style={s.catBar}
-      >
-        {cats.map((cat) => (
-          <TouchableOpacity
-            key={cat}
-            onPress={() =>
-              setCategory(
-                cat === 'Daily'
-                  ? 'All' // show all with daily items first
-                  : cat
-              )
-            }
-            style={[s.catChip, activeCategory === cat && s.catChipActive]}
-            activeOpacity={0.8}
-          >
-            <Text
-              style={[s.catText, activeCategory === cat && s.catTextActive]}
+      <View style={s.catWrap}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={s.catScroll}
+          style={s.catBar}
+        >
+          {cats.map((cat) => (
+            <TouchableOpacity
+              key={cat}
+              onPress={() =>
+                setCategory(
+                  cat === 'Daily'
+                    ? 'All' // show all with daily items first
+                    : cat
+                )
+              }
+              style={[s.catChip, activeCategory === cat && s.catChipActive]}
+              activeOpacity={0.8}
             >
-              {cat}
-              {cat === 'Daily' ? ` (${dailyMenu.length})` : ''}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </ScrollView>
+              <Text
+                style={[s.catText, activeCategory === cat && s.catTextActive]}
+              >
+                {cat}
+                {cat === 'Daily' ? ` (${dailyMenu.length})` : ''}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+      </View>
 
       {/* Food list */}
       <FlatList
@@ -291,22 +293,30 @@ const s = StyleSheet.create({
     color: C.accent
   },
 
+  catWrap: {
+    paddingVertical: 4,
+    overflow: 'visible'
+  },
   catBar: {
-    maxHeight: 52
+    flexGrow: 0,
+    overflow: 'visible'
   },
   catScroll: {
     paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingVertical: 4,
     gap: 8,
     alignItems: 'center'
   },
   catChip: {
     paddingHorizontal: 16,
-    paddingVertical: 7,
+    minHeight: 38,
+    paddingVertical: 6,
     borderRadius: 20,
     backgroundColor: C.white,
     borderWidth: 1,
-    borderColor: C.primary10
+    borderColor: C.primary10,
+    justifyContent: 'center',
+    marginVertical: 2
   },
   catChipActive: {
     backgroundColor: C.accent,
@@ -320,7 +330,9 @@ const s = StyleSheet.create({
   catText: {
     fontSize: 13,
     fontWeight: '600',
-    color: C.primary60
+    lineHeight: 18,
+    color: C.primary60,
+    includeFontPadding: false
   },
   catTextActive: {
     color: C.white

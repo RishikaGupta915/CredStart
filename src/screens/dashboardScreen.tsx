@@ -1,7 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  Animated,
+  Easing,
   ScrollView,
   StyleSheet,
   Text,
@@ -15,9 +17,17 @@ import { useApp } from '../context/appContext';
 export default function StudentDashboard() {
   const navigation = useNavigation<any>();
   const { user, getActiveOrders, getHistoryOrders } = useApp();
+  const welcomeOpacity = useRef(new Animated.Value(0)).current;
+  const welcomeTranslate = useRef(new Animated.Value(10)).current;
+  const welcomeScale = useRef(new Animated.Value(0.96)).current;
+  const welcomeFloat = useRef(new Animated.Value(0)).current;
+  const welcomeFlip = useRef(new Animated.Value(0)).current;
+  const welcomePulse = useRef(new Animated.Value(0)).current;
+  const [typedName, setTypedName] = useState('');
 
   const studentId = user && 'studentId' in user ? user.studentId : undefined;
   const studentCredits = user && 'credits' in user ? user.credits : 0;
+  const firstName = user?.name?.trim().split(/\s+/)[0] ?? 'Student';
 
   const activeOrders = getActiveOrders(studentId);
   const historyOrders = getHistoryOrders(studentId);
@@ -26,11 +36,138 @@ export default function StudentDashboard() {
   const greeting =
     hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
 
+  useEffect(() => {
+    setTypedName('');
+    let i = 0;
+    const typeInterval = setInterval(() => {
+      setTypedName(firstName.slice(0, i + 1));
+      i += 1;
+      if (i >= firstName.length) {
+        clearInterval(typeInterval);
+      }
+    }, 70);
+
+    return () => clearInterval(typeInterval);
+  }, [firstName]);
+
+  useEffect(() => {
+    let floatingAnimation: Animated.CompositeAnimation | null = null;
+    let pulseAnimation: Animated.CompositeAnimation | null = null;
+
+    Animated.parallel([
+      Animated.timing(welcomeOpacity, {
+        toValue: 1,
+        duration: 520,
+        useNativeDriver: true
+      }),
+      Animated.spring(welcomeTranslate, {
+        toValue: 0,
+        tension: 70,
+        friction: 9,
+        useNativeDriver: true
+      }),
+      Animated.spring(welcomeScale, {
+        toValue: 1,
+        tension: 75,
+        friction: 9,
+        useNativeDriver: true
+      }),
+      Animated.spring(welcomeFlip, {
+        toValue: 1,
+        tension: 60,
+        friction: 8,
+        useNativeDriver: true
+      }),
+      Animated.timing(welcomePulse, {
+        toValue: 1,
+        duration: 700,
+        easing: Easing.out(Easing.exp),
+        useNativeDriver: true
+      })
+    ]).start(() => {
+      floatingAnimation = Animated.loop(
+        Animated.sequence([
+          Animated.timing(welcomeFloat, {
+            toValue: -4,
+            duration: 1000,
+            useNativeDriver: true
+          }),
+          Animated.timing(welcomeFloat, {
+            toValue: 3,
+            duration: 1000,
+            useNativeDriver: true
+          })
+        ])
+      );
+      floatingAnimation.start();
+
+      pulseAnimation = Animated.loop(
+        Animated.sequence([
+          Animated.timing(welcomePulse, {
+            toValue: 0,
+            duration: 900,
+            easing: Easing.inOut(Easing.quad),
+            useNativeDriver: true
+          }),
+          Animated.timing(welcomePulse, {
+            toValue: 1,
+            duration: 900,
+            easing: Easing.inOut(Easing.quad),
+            useNativeDriver: true
+          })
+        ])
+      );
+      pulseAnimation.start();
+    });
+
+    return () => {
+      floatingAnimation?.stop();
+      pulseAnimation?.stop();
+    };
+  }, [
+    welcomeFloat,
+    welcomeOpacity,
+    welcomeScale,
+    welcomeTranslate,
+    welcomeFlip,
+    welcomePulse
+  ]);
+
+  const pulsingScale = Animated.multiply(
+    welcomeScale,
+    welcomePulse.interpolate({
+      inputRange: [0, 1],
+      outputRange: [0.98, 1.08]
+    })
+  );
+
   return (
     <SafeAreaView style={s.safe}>
       {/* Header */}
       <View style={s.header}>
         <View>
+          <Animated.Text
+            style={[
+              s.welcomeText,
+              {
+                opacity: welcomeOpacity,
+                transform: [
+                  { perspective: 600 },
+                  { translateY: welcomeTranslate },
+                  { scale: pulsingScale },
+                  {
+                    rotateY: welcomeFlip.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: ['-80deg', '0deg']
+                    })
+                  },
+                  { translateY: welcomeFloat }
+                ]
+              }
+            ]}
+          >
+            Welcome {typedName || firstName}
+          </Animated.Text>
           <Text style={s.greet}>{greeting},</Text>
           <Text style={s.name}>{user?.name}</Text>
         </View>
@@ -169,12 +306,22 @@ const s = StyleSheet.create({
     paddingBottom: 12
   },
   greet: {
-    fontSize: 13,
+    fontSize: 15,
     color: C.primary60,
     fontWeight: '500'
   },
+  welcomeText: {
+    fontSize: 26,
+    fontWeight: '700',
+    color: C.accent,
+    letterSpacing: -0.3,
+    marginBottom: 4,
+    textShadowColor: 'rgba(212,126,48,0.35)',
+    textShadowOffset: { width: 0, height: 3 },
+    textShadowRadius: 10
+  },
   name: {
-    fontSize: 20,
+    fontSize: 26,
     fontWeight: '700',
     color: C.primary,
     letterSpacing: -0.3
